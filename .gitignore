@@ -1,0 +1,32 @@
+# Originals, derived playback files, sessions and exports
+/videos/
+/.private/
+/output/
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[mM]4[vV]
+*.[wW][eE][bB][mM]
+*.[aA][vV][iI]
+*.[mM][kK][vV]
+*.[mM][pP][gG]
+*.[mM][pP][eE][gG]
+*.[pP][dD][fF]
+sessions.json
+thumb.jpg
+strip.jpg
+
+# Dependencies, caches and build products
+/.models/
+/.venv/
+/dist/
+/node_modules/
+/test-results/
+/playwright-report/
+*.tsbuildinfo
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+*.log
+.env
+.env.*

@@ -1,0 +1,27 @@
+{
+  "name": "tennis-biomechanics",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "sh build.sh",
+    "start": "npm run build && .venv/bin/python -m server",
+    "demo": "npm run build && TENNIS_PORT=4175 .venv/bin/python -m tests.demo_server",
+    "setup": "sh setup.sh",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs && .venv/bin/python -m pytest -q",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
+    "lucide-react": "1.87.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "19.2.3",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.3",
+    "vite": "8.4.1"
+  }
+}
