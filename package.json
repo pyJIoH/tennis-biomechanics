@@ -7,6 +7,7 @@
     "start": "npm run build && .venv/bin/python -m server",
     "demo": "npm run build && TENNIS_PORT=4175 .venv/bin/python -m tests.demo_server",
     "setup": "sh setup.sh",
+    "pretest": "npm run build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs && .venv/bin/python -m pytest -q",
     "test:browser": "playwright test"
   },

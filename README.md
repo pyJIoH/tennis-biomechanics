@@ -64,11 +64,10 @@ Git ignores these folders. Keep exported PDFs and other personal files outside t
 The interface uses React, TypeScript and Canvas. A local FastAPI service handles video decoding with PyAV, body landmarks with [MediaPipe](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker) and object tracking with OpenCV.
 
 ```sh
-npm run build
 npm test
 npm run test:browser
 ```
 
-The browser tests use installed Chrome and temporary libraries on ports 4174 and 4175. Stop the demo before running them. No personal library is required. To check timestamps against your own indexed clips, run `.venv/bin/python -m tests.verify_recordings` locally. This checks frame registration. Always inspect the overlays visually.
+`npm test` builds the client before running the TypeScript and Python tests. The browser tests use installed Chrome and temporary libraries on ports 4174 and 4175. Stop the demo before running them. No personal library is required. To check timestamps against your own indexed clips, run `.venv/bin/python -m tests.verify_recordings` locally. This checks frame registration. Always inspect the overlays visually.
 
 [Full review guide](docs/guide.md) · [Serve rules](src/serve.ts) · [Pose comparisons](src/guide.ts) · [Speed calculation](src/flight.ts) · [Local tracking](server/vision.py)
