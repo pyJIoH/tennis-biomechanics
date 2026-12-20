@@ -327,7 +327,14 @@ export function PrintLesson({
                 <h3>{lines[g.line]}</h3>
                 <p>{g.observation}</p>
                 <p>{stages[g.phase].cue}</p>
-                {g.phase === 'drop' && !g.ref && g.line === 'rise' ? (
+                {g.bend && (
+                  <p>
+                    Blue ≈{g.bend.blue}° · {g.bend.change > 0 ? '+' : ''}
+                    {g.bend.change}° vs. your bend.{' '}
+                    {g.bend.matchedDrop && 'Based on your own racket-low bend.'}
+                  </p>
+                )}
+                {g.phase === 'drop' && !g.ref && g.bend ? (
                   <p>Blue shows the next movement. Let the rise continue naturally.</p>
                 ) : (
                   g.extra && <p>{g.extra}</p>

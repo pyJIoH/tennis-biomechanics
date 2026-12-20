@@ -1,6 +1,6 @@
 import { clamp, joints, mediaURL, midpoint } from './model.ts'
 import type { Clip, Frame, Layers, Point, Region, Session, Tracking } from './model.ts'
-import { measure, sides } from './serve.ts'
+import { legSide, measure, sides } from './serve.ts'
 import { flightFrames } from './flight.ts'
 
 import { bones } from './guide.ts'
@@ -149,10 +149,13 @@ export function render(
       )
     }
   }
+  const guide = scene.guide
+  const onLeg = guide?.bend && !guide.issue && i === guide.at
   if (layers.skeleton) {
     ctx.shadowColor = 'rgba(8,20,0,.65)'
     ctx.shadowBlur = 3
     for (const [a, b] of bones) {
+      if (onLeg && a >= 23) continue
       const p = row[a],
         q = row[b]
       if (p && q) line(px(p), py(p), px(q), py(q), color, a >= 27 ? 1.7 : 2.8)
@@ -163,12 +166,12 @@ export function render(
     if (head && l && r) line((px(l) + px(r)) / 2, (py(l) + py(r)) / 2, px(head), py(head), color, 2.4)
     ctx.shadowBlur = 0
     for (const key of [...new Set(bones.flat())]) {
+      if (onLeg && key >= 23 && !guide.ids.includes(key)) continue
       const p = row[key]
       if (p) dot(px(p), py(p), key > 28 ? 2.6 : 4.3, color, '#19230f', 1.25)
     }
     if (head) dot(px(head), py(head), 4.3, color, '#19230f')
   }
-  const guide = scene.guide
   if (guide && !guide.issue && i === guide.at) {
     const { ids, focus, target, measured } = guide
     const ink = '#60b7ff'
@@ -178,6 +181,18 @@ export function render(
       line(px(p), py(p), px(q), py(q), '#051425dd', width + 2)
       line(px(p), py(p), px(q), py(q), ink, width)
       ctx.setLineDash([])
+    }
+    if (layers.skeleton && guide.bend) {
+      for (let j = 1; j < ids.length; j++) {
+        const a = measured[ids[j - 1]]!,
+          b = measured[ids[j]]!
+        line(px(a), py(a), px(b), py(b), '#091810d9', 6)
+        line(px(a), py(a), px(b), py(b), color, 3.8)
+      }
+      for (const id of ids) {
+        const q = measured[id]!
+        dot(px(q), py(q), id === focus ? 5.8 : 4.4, color, '#0a1b12')
+      }
     }
     if (layers.skeleton && ids.length === 2) {
       const a = measured[ids[0]]!,
@@ -190,7 +205,7 @@ export function render(
     for (let j = 1; j < ids.length; j++) {
       const a = target[ids[j - 1]]!,
         b = target[ids[j]]!
-      stroke(a, b, 2.6)
+      stroke(a, b, guide.bend ? 3.2 : 2.6)
     }
     const u = measured[focus]!,
       v = target[focus]!
@@ -209,17 +224,21 @@ export function render(
     tag(
       px(v),
       py(v),
-      guide.ref
-        ? 'Reference'
-        : guide.amount === 0
-          ? 'Your pose'
-          : guide.line === 'rise'
-            ? 'Rise preview'
-            : 'Guide',
+      guide.bend
+        ? (guide.ref ? 'Reference' : 'Preview') + ' ≈' + guide.bend.blue + '°'
+        : guide.ref
+          ? 'Reference'
+          : guide.amount === 0
+            ? 'Your pose'
+            : guide.line === 'rise'
+              ? 'Rise preview'
+              : 'Guide',
       ink,
-      px(v) > w / 2 ? 1 : -1,
-      -12,
+      guide.bend ? (px(v) < px(u) ? -1 : 1) : px(v) > w / 2 ? 1 : -1,
+      guide.bend ? -36 : -12,
     )
+    if (guide.bend && layers.skeleton)
+      tag(px(u), py(u), 'You ≈' + guide.bend.you + '°', color, px(v) < px(u) ? 1 : -1, 22)
     ctx.restore()
   }
   if (layers.angles && s.hand) {
@@ -240,23 +259,36 @@ export function render(
       tag(x, y, values[1] + '°', color, px(wrist) > x ? 1 : -1, 10)
     }
     for (const [joint, metric, side] of [
-      [25 + front, 0, 1],
+      [25 + legSide(s), 0, 1],
       [13 + hit, 2, -1],
     ]) {
+      if (metric === 0 && onLeg) continue
       const p = row[joint],
         a = row[joint - 2],
         b = row[joint + 2]
       if (!p || values[metric] == null || !a || !b) continue
       const x = px(p),
         y = py(p)
-      const alpha = Math.atan2(py(a) - y, px(a) - x),
+      const alpha = metric === 0 ? Math.atan2(y - py(a), x - px(a)) : Math.atan2(py(a) - y, px(a) - x),
         beta = Math.atan2(py(b) - y, px(b) - x)
+      if (metric === 0) {
+        ctx.setLineDash([3, 3])
+        line(x, y, x + 27 * Math.cos(alpha), y + 27 * Math.sin(alpha), '#ffffffcb')
+        ctx.setLineDash([])
+      }
       ctx.beginPath()
       ctx.arc(x, y, 18, alpha, beta, Math.sin(beta - alpha) < 0)
       ctx.strokeStyle = '#ffffff'
       ctx.lineWidth = 1.6
       ctx.stroke()
-      tag(x, y, values[metric] + '°', color, side, metric === 0 ? -18 : -27)
+      tag(
+        x,
+        y,
+        (metric === 0 ? (s.leg ?? 'Front') + ' ≈' : '') + values[metric] + '°',
+        color,
+        side,
+        metric === 0 ? -18 : -27,
+      )
     }
   }
   if (edit && row[edit]) {

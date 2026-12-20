@@ -25,7 +25,12 @@ export const definitions: Record<string, string> = {
   finish: 'End of the follow-through and recovery.',
 }
 export const series = [
-  { name: 'Knee bend', color: '#c2fb57', unit: '°', desc: 'Front hip–knee–ankle bend. 0° is straight.' },
+  {
+    name: 'Knee bend',
+    color: '#c2fb57',
+    unit: '°',
+    desc: 'Selected hip–knee–ankle bend in the image. 0° is straight.',
+  },
   {
     name: 'Tossing arm',
     color: '#69d9ed',
@@ -65,11 +70,18 @@ export function sides(s: Session) {
   const right = s.hand === 'Right'
   return { front: right ? 0 : 1, hit: right ? 1 : 0 }
 }
+export function legSide(s: Session, leg = s.leg) {
+  return leg === 'Rear' ? sides(s).hit : sides(s).front
+}
+export function kneeBend(row: Frame, side: number) {
+  const inside = angle(row[23 + side], row[25 + side], row[27 + side])
+  return inside == null ? null : 180 - inside
+}
 export function measure(s: Session, row: Frame = {}) {
   const { front: f, hit: h } = sides(s)
   const center = mid(row[23], row[24]),
     shoulders = mid(row[11], row[12])
-  const bend = angle(row[23 + f], row[25 + f], row[27 + f])
+  const bend = kneeBend(row, legSide(s))
   const wrist = row[15 + h],
     upper = row[11 + h],
     elbow = row[13 + h]
@@ -81,7 +93,7 @@ export function measure(s: Session, row: Frame = {}) {
   const foreshortened = Math.min(a, b) < 0.42 * Math.max(a, b)
   const values = s.hand
     ? [
-        bend == null ? null : 180 - bend,
+        bend,
         fromVertical(row[11 + f], row[15 + f], 1),
         foreshortened ? null : angle(upper, elbow, wrist),
         wrist && center ? Math.round(center[1] - wrist[1]) : null,
@@ -212,7 +224,7 @@ export function lesson(c: Clip, s: Session, t: Tracking) {
           ? 'Highest observed'
           : belowHighest + ' px lower',
     ],
-    ['Front knee at trophy → racket low', value(flex) + ' → ' + value(extension)],
+    [(s.leg ?? 'Front') + ' knee at trophy → racket low', value(flex) + ' → ' + value(extension)],
     [
       'Knee and racket sequence',
       kneeChange == null
@@ -291,7 +303,8 @@ export function lesson(c: Clip, s: Session, t: Tracking) {
   } else if (serve && kneeChange != null && kneeChange > 10) {
     strength = {
       title: 'Legs rise during the drop',
-      description: 'Your front knee shows less bend by the racket low point.',
+      description:
+        'Your ' + (s.leg ?? 'Front').toLowerCase() + ' knee shows less bend by the racket low point.',
       frame: m.drop,
       overlay: 'racket',
     }

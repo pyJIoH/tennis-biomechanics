@@ -25,6 +25,27 @@ export function drawing(g: Guide, focusOnly: boolean) {
     (focusOnly ? 206 : 132) / Math.max(1, Math.max(...xs) - Math.min(...xs)),
     268 / Math.max(1, Math.max(...ys) - Math.min(...ys)),
   )
+  function separation() {
+    if (!focusOnly || !g.bend) return null
+    const a = g.measured[g.focus]!,
+      b = g.target[g.focus]!
+    const dx = (b[0] - a[0]) * scale,
+      dy = (b[1] - a[1]) * scale
+    const length = Math.hypot(dx, dy)
+    if (length < 34) return null
+    return (
+      <g
+        transform={`translate(${(a[0] - cx) * scale + 212} ${(a[1] - cy) * scale + 156}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}
+        stroke="#fff"
+        strokeWidth="2.3"
+        fill="none"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
+        <path d={`M10 0 H${length - 12} m-6 -5 l6 5 -6 5`} />
+      </g>
+    )
+  }
   function skeleton(row: Frame, isGuide: boolean) {
     const x = (p: Point) => (p[0] - cx) * scale + (focusOnly ? 212 : isGuide ? 267 : 93)
     const y = (p: Point) => (p[1] - cy) * scale + 156
@@ -137,6 +158,7 @@ export function drawing(g: Guide, focusOnly: boolean) {
       {!focusOnly && <line x1="180" x2="180" y1="0" y2="312" stroke="#465159" strokeDasharray="3 5" />}
       {skeleton(g.measured, false)}
       {skeleton(g.target, true)}
+      {separation()}
     </svg>
   )
 }
@@ -165,10 +187,21 @@ export function GuideBoard({
         </button>
       </header>
       <div className="guide-labels">
-        <b>You</b>
-        <b>{g.ref ? 'Reference' : 'Rehearsal'}</b>
+        <b>You{g.bend && ' ≈' + g.bend.you + '°'}</b>
+        <b>
+          {g.ref ? 'Reference' : 'Rehearsal'}
+          {g.bend && ' ≈' + g.bend.blue + '°'}
+        </b>
       </div>
       <div className="guide-graphic">{g.issue ? <p>{g.issue}</p> : drawing(g, focus)}</div>
+      {g.bend && (
+        <div className="bend-change" aria-live="polite">
+          {g.bend.change
+            ? '≈' + Math.abs(g.bend.change) + '° ' + (g.bend.change < 0 ? 'less' : 'more') + ' bend'
+            : 'Same bend'}{' '}
+          · 2D
+        </div>
+      )}
       <div className="guide-caption">
         {g.phase ? (
           <button className="time-link" onClick={() => jump(g.phase)}>
@@ -321,7 +354,7 @@ export function GuidePanel({
                 />
                 <span className="row spread">
                   <small>Your pose</small>
-                  <small>Example</small>
+                  <small>{g.bend?.matchedDrop ? 'Your racket-low bend' : 'Example'}</small>
                 </span>
               </label>
             )}

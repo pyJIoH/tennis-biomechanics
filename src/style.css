@@ -2015,6 +2015,14 @@ aside > .tabs button {
 .guide-labels b + b:before {
   border-top-style: dashed;
 }
+.bend-change {
+  text-align: center;
+  color: #f4f8fa;
+  font-size: 15px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 0 0;
+}
 .guide-caption {
   min-height: 50px;
   color: #adb9c1;

@@ -81,3 +81,33 @@ test('a genuine comparison is matched by phase, size and selected anchor, with h
     assert.ok(poseGuide(s, t, 'trophy', 'rise', 80, { ...ref, s: { ...r, ...change } }).issue)
   }
 })
+
+test('rear knee follows the hitting side without borrowing a hidden front joint or changing the toss arm', () => {
+  const rear = { ...s, leg: 'Rear', edits: { 1: { 25: null }, 3: { 26: [382, 426, 1] } } }
+  const track = buildTrack(c, rear)
+  const g = poseGuide(rear, track, 'trophy', 'rear', 100)
+  assert.deepEqual(g.ids, [28, 26, 24])
+  assert.equal(g.focus, 26)
+  assert.equal(g.issue, '')
+  assert.equal(g.bend.you, measure(rear, track.frames[1]).values[0])
+  assert.equal(g.bend.blue, measure(rear, track.frames[3]).values[0])
+  assert.ok(g.bend.change < 0)
+  assert.equal(g.bend.matchedDrop, true)
+  assert.equal(g.target[25], undefined)
+  assert.deepEqual(g.measured[28], g.target[28])
+  assert.equal(measure(s, track.frames[1]).values[0], null)
+  assert.deepEqual(
+    measure(s, track.frames[1]).values.slice(1),
+    measure(rear, track.frames[1]).values.slice(1),
+  )
+  for (const [a, b] of [
+    [24, 26],
+    [26, 28],
+  ])
+    assert.ok(Math.abs(length(g.measured, a, b) - length(g.target, a, b)) < 1e-6)
+  assert.ok(poseGuide(rear, track, 'trophy', 'rise', 80).issue)
+  assert.equal(poseGuide(rear, track, 'trophy', 'rear', 0).bend.change, 0)
+  assert.equal(poseGuide({ ...s, hand: 'Left' }, t, 'trophy', 'rear', 80).focus, 25)
+  const lost = buildTrack(c, { ...rear, edits: { 3: { 26: null } } })
+  assert.equal(poseGuide(rear, lost, 'trophy', 'rear', 100).bend.matchedDrop, false)
+})

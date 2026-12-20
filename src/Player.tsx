@@ -231,9 +231,15 @@ export function ChartPanel({ c, s, t, i, seek, info }: Temporal & { t: Tracking;
           (paths[paths.length - 1] ? ' L' : 'M') + (x(j) * 5).toFixed(2) + ' ' + y(v).toFixed(2)
         draw = true
       })
-      return { ...line, a, paths, y }
+      return {
+        ...line,
+        name: k === 0 && s.movement === 'Serve' ? (s.leg ?? 'Front') + ' knee bend' : line.name,
+        a,
+        paths,
+        y,
+      }
     })
-  }, [t, s.hand, idx, c])
+  }, [t, s.hand, s.leg, s.movement, idx, c])
   const [hover, setHover] = useState<number>()
   function position(e: React.PointerEvent<HTMLDivElement>) {
     const b = e.currentTarget.getBoundingClientRect()

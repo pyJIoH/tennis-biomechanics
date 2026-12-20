@@ -40,6 +40,7 @@ export type Session = {
   role: string
   movement: string
   hand: string
+  leg?: 'Front' | 'Rear'
   view: string
   stance: string
   serveType: string

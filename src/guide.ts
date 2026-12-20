@@ -1,6 +1,6 @@
 import type { Frame, Point, Session, Tracking } from './model.ts'
 import { active, clamp } from './model.ts'
-import { measure, phases, sides } from './serve.ts'
+import { kneeBend, measure, phases, sides } from './serve.ts'
 
 // Only the visible projected pose is used. The blue geometry never enters the observation track.
 export const bones = [
@@ -23,6 +23,7 @@ export const bones = [
 ]
 export const lines = {
   rise: 'Front leg',
+  rear: 'Rear leg',
   toss: 'Tossing arm',
   hit: 'Hitting arm',
   trunk: 'Trunk',
@@ -101,25 +102,38 @@ function chain(s: Session, line: Line) {
   const k = line === 'toss' ? front : hit
   if (line === 'trunk') return [50, 51]
   if (line === 'rise') return [27 + front, 25 + front, 23 + front]
+  if (line === 'rear') return [27 + hit, 25 + hit, 23 + hit]
   return [11 + k, 13 + k, 15 + k]
 }
-// Lift the hips with a planted front ankle. Solve the knee as the intersection of
+// Anchor the selected ankle in the drawing. Solve the knee as the intersection of
 // two circles so neither projected leg segment stretches or changes bend side.
-function lift(row: Frame, front: number, amount: number): Frame {
-  const hip = row[23 + front]!,
-    ankle = row[27 + front]!,
-    knee = row[25 + front]!
+function lift(row: Frame, selected: number, amount: number, endBend?: number): Frame {
+  const hip = row[23 + selected]!,
+    ankle = row[27 + selected]!,
+    knee = row[25 + selected]!
   const reach = distance(hip, knee) + distance(knee, ankle)
   const available = Math.sqrt(Math.max(0, reach ** 2 - (hip[0] - ankle[0]) ** 2)) - (ankle[1] - hip[1])
-  const dy = Math.max(0, available) * amount
+  let liftPx = Math.max(0, available) * amount * 0.85
+  if (endBend != null) {
+    const a = distance(hip, knee),
+      b = distance(knee, ankle)
+    const radius2 = a * a + b * b + 2 * a * b * Math.cos((endBend * Math.PI) / 180)
+    const height = Math.sqrt(Math.max(0, radius2 - (hip[0] - ankle[0]) ** 2))
+    liftPx = Math.max(0, height - (ankle[1] - hip[1])) * amount
+  }
   const out: Frame = {}
-  for (const [k, p] of Object.entries(row)) if (p) out[k] = [p[0], p[1] - dy, 1]
+  for (const [k, p] of Object.entries(row)) if (p) out[k] = [p[0], p[1] - liftPx, 1]
   for (const side of [0, 1]) {
     const a = row[27 + side],
       b = row[25 + side],
       h = row[23 + side],
       q = out[23 + side]
-    if (!a || !b || !h || !q) continue
+    if (!a || !b || !h || !q) {
+      // A hidden knee does not justify moving the other foot along with the hips.
+      for (const k of [27, 29, 31]) if (row[k + side]) out[k + side] = row[k + side]
+      if (liftPx) delete out[25 + side]
+      continue
+    }
     const d = distance(a, q),
       u = distance(b, h),
       v = distance(b, a)
@@ -149,6 +163,7 @@ export type Guide = {
   note: string
   observation: string
   extra: string
+  bend?: { you: number; blue: number; change: number; matchedDrop: boolean }
 }
 export function poseGuide(
   s: Session,
@@ -165,7 +180,8 @@ export function poseGuide(
   // A shoulder–wrist direction is visible even if the tossing elbow is obscured.
   // Never reconstruct a joint from the line between the endpoints.
   if (line === 'toss' && !measured[ids[1]]) ids.splice(1, 1)
-  const focus = line === 'rise' ? ids[1] : ids.at(-1)!
+  const leg = line === 'rise' || line === 'rear'
+  const focus = leg ? ids[1] : ids.at(-1)!
   const m = measure(s, raw)
   const guide: Guide = {
     phase,
@@ -198,13 +214,30 @@ export function poseGuide(
   if (distance(start, end) < 8 || (line === 'hit' && m.values[2] == null))
     return reject('This line is too foreshortened to compare. Choose another line or camera angle.')
   const p = clamp(amount, 0, 100) / 100
-  const { front } = sides(s)
-  if (line === 'rise') {
-    if (m.values[0] == null || start[1] <= end[1])
-      return reject('Check the front hip, knee and ankle points.')
-    guide.observation = 'Front knee bend · ' + m.values[0] + '° in this view. Zero is straight.'
+  const side = line === 'rear' ? sides(s).hit : sides(s).front
+  const which = line === 'rear' ? 'Rear' : 'Front'
+  const you = leg ? kneeBend(measured, side) : null
+  const low =
+    phase === 'trophy' && active(s, s.markers.drop) && s.markers.drop > at
+      ? kneeBend(t.frames[s.markers.drop] ?? {}, side)
+      : null
+  const goal = you != null && low != null && low < you ? low : undefined
+  function compareBend(target: Frame, matchedDrop = false) {
+    const blue = kneeBend(target, side)
+    if (leg && you != null && blue != null) guide.bend = { you, blue, change: blue - you, matchedDrop }
+  }
+  if (leg) {
+    if (you == null || start[1] <= end[1])
+      return reject('Check the selected hip, knee and ankle points.')
+    guide.observation =
+      which + ' knee · ' + (side ? 'right' : 'left') + ' · ≈' + you + '° in 2D. Zero is straight.'
     guide.note =
       'Blue previews the next part of the rise. The diagram fixes the ankle to show how hip and knee move together. Let your feet move naturally.'
+    if (goal != null)
+      guide.note =
+        'Blue models the rise toward your own racket-low bend (≈' +
+        goal +
+        '°). The ankle is aligned for comparison. This angle is specific to this view and attempt.'
     const a = measure(s, t.frames[s.markers.trophy]).center,
       b = measure(s, t.frames[s.markers.drop]).center
     if (a && b && (phase === 'trophy' || phase === 'drop')) {
@@ -262,17 +295,19 @@ export function poseGuide(
       'Blue shows the recorded ' +
       phases[phase].toLowerCase() +
       ' pose, scaled by projected trunk length and aligned at the ' +
-      (line === 'rise' ? 'front ankle' : line === 'trunk' ? 'hip center' : 'shoulder') +
+      (leg ? which.toLowerCase() + ' ankle' : line === 'trunk' ? 'hip center' : 'shoulder') +
       '. Differences may reflect camera position or style.'
     const diff = Math.round(distance(measured[focus]!, guide.target[focus]!))
     guide.extra =
       'The highlighted points are ' +
       diff +
       ' px apart after alignment. Treat this as a visual comparison only.'
+    compareBend(guide.target)
     return guide
   }
-  if (line === 'rise') {
-    guide.target = centers(s, lift(body(raw), front, p * 0.85))
+  if (leg) {
+    guide.target = centers(s, lift(body(raw), side, p, goal))
+    compareBend(guide.target, goal != null)
   } else {
     const delta = Math.atan2(end[0] - start[0], start[1] - end[1])
     const turn = -clamp(delta, -Math.PI / 8, Math.PI / 8) * p

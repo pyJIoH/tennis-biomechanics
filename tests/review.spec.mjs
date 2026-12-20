@@ -218,3 +218,26 @@ test('serve guide overlays, all phases, comparison and hidden joints', async ({ 
   await expect(button(p, 'Serve guide')).toHaveCount(0)
   await expect(board).toHaveCount(0)
 })
+
+test('switching knees updates the guide, angle difference, plots and edits for that session', async ({
+  page: p,
+}) => {
+  await button(p, 'Serve guide').click()
+  await button(p, 'Rear leg').click()
+  const board = p.locator('.guide-board')
+  await expect(board.locator('.guide-plot')).toHaveAttribute('aria-label', /rear leg comparison/)
+  await expect(board).toContainText('Right knee')
+  await expect(board.locator('.bend-change')).toContainText('2D')
+  await p.locator('.pose-panel input[type=range]').fill('0')
+  await expect(board).toContainText('Same bend')
+  await button(p, 'Review').click()
+  await expect(p.locator('.metric-label').first()).toContainText('Rear knee bend')
+  await button(p, 'Fix points').click()
+  await p.getByRole('combobox', { name: 'Point', exact: true }).selectOption('26')
+  await button(p, 'Mark hidden').click()
+  await expect(p.locator('.metric-label b').first()).toHaveText('—')
+  await button(p, 'Serve guide').click()
+  await expect(board).toContainText('hidden or untracked')
+  await button(p, 'Front leg').click()
+  await expect(board).toContainText('Left knee')
+})

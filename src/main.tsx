@@ -309,8 +309,11 @@ function Workspace({
     [source, sourceClip],
   )
   function makeGuide(key: string) {
-    const line = focusLines[key] ?? stages[key]?.line ?? 'trunk'
-    const amount = previews[key + line] ?? (key === 'contact' && line === 'hit' ? 0 : 80)
+    const picked = focusLines[key] ?? stages[key]?.line ?? 'trunk'
+    const line = picked === 'rise' && s.leg === 'Rear' ? 'rear' : picked
+    const amount =
+      previews[key + line] ??
+      (key === 'contact' && line === 'hit' ? 0 : line === 'rear' && key === 'trophy' ? 100 : 80)
     return poseGuide(s, track, key, line, amount, modelRef)
   }
   const guide = guiding ? makeGuide(guideStage) : undefined
@@ -881,7 +884,11 @@ function Workspace({
                   reference={modelRef?.s.id ?? ''}
                   setReference={setGuideId}
                   setLine={(l) => {
-                    setFocusLines({ ...focusLines, [guideStage]: l })
+                    if (l === 'rear' || l === 'rise') {
+                      const leg = l === 'rear' ? 'Rear' : 'Front'
+                      if (leg !== (s.leg ?? 'Front')) patch({ leg })
+                    }
+                    setFocusLines({ ...focusLines, [guideStage]: l === 'rear' ? 'rise' : l })
                     jump(guideStage)
                   }}
                   details={() => openPanel('details')}

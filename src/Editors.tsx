@@ -166,6 +166,18 @@ export function Details({
           {field('Camera', 'view', ['Rear', 'Side', 'Front', 'Oblique'])}
         </div>
         <small>Changing movement clears its phases and practice log.</small>
+        {s.movement === 'Serve' && (
+          <label>
+            Knee to review
+            <select
+              value={s.leg ?? 'Front'}
+              onChange={(e) => patch({ leg: e.target.value === 'Rear' ? 'Rear' : 'Front' })}
+            >
+              <option value="Front">Front leg · opposite hitting hand</option>
+              <option value="Rear">Rear leg · hitting side</option>
+            </select>
+          </label>
+        )}
         {field('Recording plays in', 'timing', ['Real time', 'Slow motion', 'Variable speed'])}
         <small>
           {c.fps} fps file · {c.vfr ? 'Variable frame rate' : 'Constant frame rate'} ·{' '}

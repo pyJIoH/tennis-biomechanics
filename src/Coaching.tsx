@@ -97,7 +97,8 @@ export function Evidence({ s, c, data, openSpeed }: Props & { openSpeed: () => v
           </p>
         ))}
         <p>
-          Front leg means opposite the hitting hand. Gaps indicate missing points, confidence below 0.65
+          The front leg is opposite the hitting hand. The rear leg is on the hitting side. Select the
+          knee in Trim &amp; details or Serve guide. Gaps indicate missing points, confidence below 0.65
           or a severely foreshortened arm. A hand edit overrides detection. Dashes on a trail indicate
           interpolation or the remaining toss path.
         </p>
@@ -349,7 +350,7 @@ export function Comparison({
   const real = isRealtime(c, s) && isRealtime(other.c, r)
   const diff = (a: number | null, b: number | null) => (a != null && b != null ? Math.abs(a - b) : null)
   const d = diff(data.fall, other.data.fall),
-    angle = diff(data.flex, other.data.flex)
+    angle = (s.leg ?? 'Front') === (r.leg ?? 'Front') ? diff(data.flex, other.data.flex) : null
   const similar = s.view && s.view === r.view && c.width === other.c.width && c.height === other.c.height
   const ra = mph(s),
     rb = mph(r)
@@ -435,8 +436,8 @@ export function Comparison({
           )}
           {similar && angle != null && (
             <p>
-              Front knee bend at trophy is {data.flex}° vs. {other.data.flex}°. Treat this as style or
-              projection. More bend is not a pace target.
+              {s.leg ?? 'Front'} knee bend at trophy is {data.flex}° vs. {other.data.flex}°. Treat this
+              as style or projection. More bend is not a pace target.
             </p>
           )}
           {(data.speed.estimate || other.data.speed.estimate) && (
